@@ -20,7 +20,7 @@ Outil pour récupérer et comprendre une adresse IP, en trois parties :
 - Recherche de n'importe quelle adresse IP, avec historique des 8 dernières recherches
 - Position précise de l'appareil (API Geolocation du navigateur) et écart en kilomètres avec la position donnée par l'IP
 - Indicateur d'état de l'API, chargements animés, gestion des erreurs
-- Mode clair et sombre automatique
+- Mode clair et sombre (automatique, avec interrupteur manuel), bouton pour copier l'IP
 
 ## Technologies
 
