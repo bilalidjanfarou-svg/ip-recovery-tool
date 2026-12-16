@@ -4,7 +4,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 import requests
 from fastapi import FastAPI, HTTPException, Request
+import logging
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("uvicorn.error")
 app = FastAPI(title="IP Recovery API", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
