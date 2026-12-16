@@ -1,36 +1,61 @@
 # IP Recovery Tool
 
-Petit projet Python pour récupérer une adresse IP, sous deux formes :
+Outil pour récupérer et comprendre une adresse IP, en trois parties :
 
-- **Script CLI** (`script.py`) : affiche l'IP publique de la machine locale et sa géolocalisation approximative.
-- **API FastAPI** (`api.py`) : expose des endpoints pour récupérer l'IP d'un visiteur, l'IP publique du serveur, ou la géolocalisation d'une IP.
+- **Script CLI** (`script.py`) : affiche l'IP publique de la machine et sa géolocalisation approximative.
+- **API FastAPI** (`api.py`) : IP du visiteur, IP publique du serveur, géolocalisation d'une IP.
+- **Tableau de bord React** (`frontend/`) : affiche l'IP du visiteur, permet de rechercher n'importe quelle adresse et de comparer la localisation par IP avec la position réelle de l'appareil.
+
+## Démo en ligne
+
+- Tableau de bord : https://frontend1-ashen-one.vercel.app
+- API (documentation Swagger) : https://ip-recovery-tool.onrender.com/docs
+
+> L'API est hébergée sur une offre gratuite : après une période d'inactivité, la première requête peut prendre environ 30 secondes (démarrage à froid).
+
+## Fonctionnalités du tableau de bord
+
+- IP du visiteur, pays (avec drapeau), ville, fournisseur d'accès et numéro ASN
+- Carte intégrée (OpenStreetMap) et heure locale en direct selon le fuseau horaire de l'IP
+- Recherche de n'importe quelle adresse IP, avec historique des 8 dernières recherches
+- Position précise de l'appareil (API Geolocation du navigateur) et écart en kilomètres avec la position donnée par l'IP
+- Indicateur d'état de l'API, chargements animés, gestion des erreurs
+- Mode clair et sombre automatique
 
 ## Technologies
 
-- Python 3
-- FastAPI + Uvicorn
-- Requests
-- Services externes : ipify (IP publique), ipinfo.io (géolocalisation)
+- **Backend** : Python 3, FastAPI, Uvicorn, Requests
+- **Frontend** : React, Vite
+- **Services externes** : [ipify](https://www.ipify.org) (IP publique), [ipwho.is](https://ipwho.is) (géolocalisation), OpenStreetMap (carte), flagcdn (drapeaux)
+- **Hébergement** : Render (API), Vercel (frontend)
+
+## Structure du projet
+
+```
+ip-recovery-tool/
+├── api.py              # API FastAPI
+├── script.py           # script en ligne de commande
+├── test_api.py         # tests pytest
+├── requirements.txt
+└── frontend/           # tableau de bord React (Vite)
+    ├── src/
+    │   ├── App.jsx
+    │   └── index.css
+    └── .env            # URL de l'API
+```
 
 ## Installation
 
 ```bash
-git clone https://github.com/<bilalidjanfarou-svg>/ip-recovery-tool.git
+git clone https://github.com/bilalidjanfarou-svg/ip-recovery-tool.git
 cd ip-recovery-tool
 python -m venv venv
 venv\Scripts\activate        # Windows
 # source venv/bin/activate   # Linux / Mac
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 ## Utilisation
-
-## Démo en ligne
-
-- Page web : https://frontend1-ashen-one.vercel.app
-- API (documentation Swagger) : https://ip-recovery-tool.onrender.com/docs
-
-> L'API est hébergée sur une offre gratuite : après une période d'inactivité, la première requête peut prendre environ 30 secondes (démarrage à froid).
 
 ### Script CLI
 
@@ -41,16 +66,36 @@ python script.py
 ### API
 
 ```bash
-uvicorn api:app --reload
+python -m uvicorn api:app --reload
 ```
 
-Documentation interactive : http://127.0.0.1:8000/docs
+Documentation interactive (Swagger) : http://127.0.0.1:8000/docs
 
-| Endpoint         | Description                                   |
-|------------------|-----------------------------------------------|
-| `GET /my-ip`     | IP du visiteur qui appelle l'API              |
-| `GET /server-ip` | IP publique du serveur                        |
-| `GET /geo/{ip}`  | Géolocalisation approximative d'une IP        |
+| Endpoint         | Description                                    |
+|------------------|------------------------------------------------|
+| `GET /my-ip`     | IP du visiteur qui appelle l'API               |
+| `GET /server-ip` | IP publique du serveur qui héberge l'API       |
+| `GET /geo/{ip}`  | Géolocalisation approximative d'une adresse IP |
+
+`/geo/{ip}` renvoie : `ip`, `city`, `region`, `postal`, `country` (code), `country_name`, `continent`, `loc` (latitude,longitude), `org`, `asn`, `timezone`, `utc_offset`.
+
+Codes d'erreur : `422` (adresse invalide), `404` (localisation introuvable, par exemple une IP privée), `502` (service externe injoignable).
+
+### Tableau de bord
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+L'URL de l'API se règle dans `frontend/.env` :
+
+```
+VITE_API_URL=https://ip-recovery-tool.onrender.com
+```
+
+Pour utiliser l'API en local, remplace-la par `http://127.0.0.1:8000`.
 
 ## Tests
 
@@ -58,18 +103,42 @@ Documentation interactive : http://127.0.0.1:8000/docs
 python -m pytest -v
 ```
 
-Les appels aux services externes sont simulés avec `unittest.mock`, les tests fonctionnent donc sans connexion internet.
-## Limites
-
-Les services gratuits (ipify, ipinfo.io) limitent le nombre de requêtes par jour sans clé API.
-
-## Idées d'amélioration
-
-- Ajouter un cache pour limiter les appels externes
-- Gérer les erreurs réseau côté API (réponses 502/504 propres)
-- Ajouter des tests avec pytest
-- Dockeriser l'application
+Les appels aux services externes sont simulés avec `unittest.mock` : les tests fonctionnent sans connexion internet.
 
 ## Détails techniques
 
-- Les réponses des services externes sont mises en cache en mémoire pendant 5 minutes pour limiter les appels.
+- `/my-ip` lit l'en-tête `X-Forwarded-For` pour fonctionner derrière un reverse proxy. Cet en-tête peut être falsifié par un client : ne pas s'en servir pour une décision de sécurité.
+- `/geo/{ip}` valide l'adresse avec le module `ipaddress` avant d'appeler le service externe, puis traduit la réponse vers un format stable (`normalize_geo`) : changer de fournisseur ne demande de modifier qu'une seule fonction.
+- Les réponses des services externes sont mises en cache en mémoire pendant 5 minutes. Le cache est vidé à chaque redémarrage du serveur.
+- Le CORS est ouvert à tous les sites (`*`) : l'API est publique, en lecture seule, sans cookies ni authentification.
+- Les erreurs des services externes sont écrites dans les logs du serveur et renvoyées au client sous forme de messages clairs.
+
+## Déploiement
+
+- **API (Render)** : commande de build `pip install -r requirements.txt`, commande de démarrage `uvicorn api:app --host 0.0.0.0 --port $PORT`.
+- **Frontend (Vercel)** : dossier racine `frontend`, preset Vite, variable d'environnement `VITE_API_URL`.
+
+Chaque `git push` sur `main` redéploie automatiquement les deux.
+
+## Confidentialité
+
+- L'historique des recherches est stocké uniquement dans le navigateur (`localStorage`), jamais envoyé à l'API.
+- La position précise de l'appareil n'est demandée qu'après un clic, avec l'autorisation du navigateur, et n'est envoyée à aucun serveur.
+- Chaque IP recherchée est transmise au service de géolocalisation (ipwho.is) pour obtenir sa localisation.
+
+## Pourquoi la localisation par IP est approximative
+
+Une adresse IP n'indique pas où se trouve un appareil : les bases de données savent seulement où l'adresse est enregistrée ou routée. Un abonné d'un opérateur peut donc apparaître dans la ville où se trouve l'infrastructure de l'opérateur, parfois à plusieurs centaines de kilomètres de sa position réelle. Le tableau de bord permet de mesurer cet écart grâce à la position de l'appareil.
+
+## Limites
+
+- Le service de géolocalisation gratuit est limité à 1 000 requêtes par jour et par adresse (celle du serveur), d'où le cache.
+- L'hébergement gratuit de l'API se met en veille après une période d'inactivité.
+
+## Idées d'amélioration
+
+- Bouton « Copier l'IP » et interrupteur manuel clair/sombre
+- Plusieurs pages avec un menu latéral (Accueil, Recherche, Historique)
+- Recherche par nom de domaine (résolution DNS côté API)
+- Tests automatiques à chaque push (GitHub Actions)
+- Conteneurisation avec Docker
