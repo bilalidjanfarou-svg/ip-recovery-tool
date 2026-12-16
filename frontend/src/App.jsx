@@ -52,49 +52,66 @@ function App() {
     mapUrl = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=10/${lat}/${lon}`;
   }
 
-  return (
-    <main>
+    return (
+    <main className="card">
       <h1>Quelle est mon adresse IP ?</h1>
 
       {loading && !ip && (
-        <p>Chargement... (la première requête peut prendre 30 secondes)</p>
-      )}
-      {error && <p>{error}</p>}
-
-      {ip && (
-        <p>
-          Votre adresse IP : <strong>{ip}</strong>
+        <p className="status">
+          Chargement... (la première requête peut prendre 30 secondes)
         </p>
       )}
+      {error && <p className="status error">{error}</p>}
 
-      {ip && loading && <p>Recherche de la localisation...</p>}
-      {geoError && <p>{geoError}</p>}
+      {ip && (
+        <div className="ip-box">
+          <span className="label">Votre adresse IP</span>
+          <strong className="ip">{ip}</strong>
+        </div>
+      )}
+
+      {ip && loading && <p className="status">Recherche de la localisation...</p>}
+      {geoError && <p className="status error">{geoError}</p>}
 
       {geo && (
         <>
-          <ul>
-            <li>Ville : {geo.city ?? "Inconnue"}</li>
-            <li>Région : {geo.region ?? "Inconnue"}</li>
-            <li>Pays : {geo.country ? countryName(geo.country) : "Inconnu"}</li>
-            <li>Fournisseur d'accès : {geo.org ?? "Inconnu"}</li>
-          </ul>
+          <dl className="details">
+            <div>
+              <dt>Ville</dt>
+              <dd>{geo.city ?? "Inconnue"}</dd>
+            </div>
+            <div>
+              <dt>Région</dt>
+              <dd>{geo.region ?? "Inconnue"}</dd>
+            </div>
+            <div>
+              <dt>Pays</dt>
+              <dd>{geo.country ? countryName(geo.country) : "Inconnu"}</dd>
+            </div>
+            <div>
+              <dt>Fournisseur d'accès</dt>
+              <dd>{geo.org ?? "Inconnu"}</dd>
+            </div>
+          </dl>
+
           {mapUrl && (
-            <p>
-              <a href={mapUrl} target="_blank" rel="noopener noreferrer">
-                Voir sur la carte
-              </a>
-            </p>
+            <a
+              className="map-link"
+              href={mapUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Voir sur la carte
+            </a>
           )}
-          <p>
-            <small>
-              La localisation est approximative : elle correspond souvent à la
-              position de votre fournisseur d'accès, pas à votre adresse exacte.
-            </small>
+
+          <p className="note">
+            La localisation est approximative : elle correspond souvent à la
+            position de votre fournisseur d'accès, pas à votre adresse exacte.
           </p>
         </>
       )}
     </main>
-  );
-}
+  );}
 
 export default App;
