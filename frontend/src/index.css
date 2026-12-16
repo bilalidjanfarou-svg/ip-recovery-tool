@@ -458,3 +458,70 @@ body {
   background: var(--bg);
   border-radius: 10px;
 }
+/* Thème choisi manuellement : prend le dessus sur le réglage du système */
+:root[data-theme="light"] {
+  --bg: #f4f6fb;
+  --panel: #ffffff;
+  --text: #1c2333;
+  --muted: #5b6478;
+  --accent: #2563eb;
+  --on-accent: #ffffff;
+  --border: #e3e7f0;
+  --ok: #12805c;
+  --error: #b42318;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 20px rgba(16, 24, 40, 0.06);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0f1420;
+  --panel: #181f2f;
+  --text: #e8ecf5;
+  --muted: #9aa4ba;
+  --accent: #6ea0ff;
+  --on-accent: #0f1420;
+  --border: #2a3349;
+  --ok: #4cd9a0;
+  --error: #ff8a80;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.25);
+  color-scheme: dark;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.icon-btn {
+  width: 2.2rem;
+  height: 2.2rem;
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  border-color: var(--accent);
+}
+
+.copy-btn {
+  margin-top: 0.75rem;
+  padding: 0.3rem 0.7rem;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.copy-btn:hover {
+  border-color: var(--accent);
+}

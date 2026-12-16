@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 const API_URL = import.meta.env.VITE_API_URL;
 const HISTORY_KEY = "ip-history";
 const HISTORY_MAX = 8;
+const THEME_KEY = "ip-theme";
 
 async function getJson(path) {
   const response = await fetch(`${API_URL}${path}`);
@@ -67,6 +68,22 @@ function saveHistory(items) {
   }
 }
 
+// Thème : "light", "dark", ou null pour suivre le réglage du système
+function systemTheme() {
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
+}
+
+function loadTheme() {
+  try {
+    const stored = localStorage.getItem(THEME_KEY);
+    return stored === "light" || stored === "dark" ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
 // Distance en km entre deux points GPS (formule de haversine)
 function distanceKm(lat1, lon1, lat2, lon2) {
   const R = 6371;
@@ -113,7 +130,7 @@ function Skeleton() {
   return <span className="skeleton" />;
 }
 
-function Stat({ label, value, sub, mono = false, loading = false }) {
+function Stat({ label, value, sub, action, mono = false, loading = false }) {
   return (
     <section className="panel">
       <div className="stat-label">{label}</div>
@@ -121,6 +138,7 @@ function Stat({ label, value, sub, mono = false, loading = false }) {
         {loading ? <Skeleton /> : (value ?? "Inconnu")}
       </div>
       {sub && !loading && <div className="stat-sub">{sub}</div>}
+      {action && !loading && <div>{action}</div>}
     </section>
   );
 }
@@ -153,6 +171,8 @@ function App() {
   const [geoLoading, setGeoLoading] = useState(false); // recherche en cours
   const [query, setQuery] = useState("");
   const [history, setHistory] = useState(loadHistory);
+  const [theme, setTheme] = useState(loadTheme);
+  const [copied, setCopied] = useState(false);
 
   // Position réelle de l'appareil (demandée au navigateur, jamais envoyée à l'API)
   const [devicePos, setDevicePos] = useState(null);
@@ -165,6 +185,21 @@ function App() {
   useEffect(() => {
     saveHistory(history);
   }, [history]);
+
+  // Applique et mémorise le thème choisi (null = on suit le système)
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme) {
+      root.dataset.theme = theme;
+      try {
+        localStorage.setItem(THEME_KEY, theme);
+      } catch {
+        // stockage indisponible : le choix vaudra pour cette visite seulement
+      }
+    } else {
+      delete root.dataset.theme;
+    }
+  }, [theme]);
 
   // Chargement initial : l'IP du visiteur, puis sa localisation
   useEffect(() => {
@@ -237,6 +272,23 @@ function App() {
     }
   }
 
+  function toggleTheme() {
+    setTheme((current) =>
+      (current ?? systemTheme()) === "dark" ? "light" : "dark"
+    );
+  }
+
+  async function copyIp() {
+    if (!currentIp) return;
+    try {
+      await navigator.clipboard.writeText(currentIp);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  }
+
   function locateDevice() {
     if (!("geolocation" in navigator)) {
       setDeviceStatus("unavailable");
@@ -277,6 +329,8 @@ function App() {
       ? String(geo.asn)
       : `AS${geo.asn}`
     : null;
+
+  const effectiveTheme = theme ?? systemTheme();
 
   const status = error ? "error" : myIp ? "ok" : "loading";
   const statusLabel = {
@@ -340,10 +394,29 @@ function App() {
             <p>Votre adresse IP et sa localisation approximative</p>
           </div>
         </div>
-        <span className={`pill ${status}`}>
-          <span className="dot" />
-          {statusLabel}
-        </span>
+        <div className="topbar-actions">
+          <span className={`pill ${status}`}>
+            <span className="dot" />
+            {statusLabel}
+          </span>
+          <button
+            className="icon-btn"
+            type="button"
+            onClick={toggleTheme}
+            aria-label={
+              effectiveTheme === "dark"
+                ? "Passer en mode clair"
+                : "Passer en mode sombre"
+            }
+            title={
+              effectiveTheme === "dark"
+                ? "Passer en mode clair"
+                : "Passer en mode sombre"
+            }
+          >
+            {effectiveTheme === "dark" ? "☀️" : "🌙"}
+          </button>
+        </div>
       </header>
 
       {waitingIp && (
@@ -384,6 +457,13 @@ function App() {
           label={isOwn ? "Votre adresse IP" : "Adresse IP recherchée"}
           value={currentIp}
           sub={ipVersion}
+          action={
+            currentIp && (
+              <button className="copy-btn" type="button" onClick={copyIp}>
+                {copied ? "Copié ✓" : "Copier"}
+              </button>
+            )
+          }
           mono
           loading={waitingIp}
         />
@@ -478,14 +558,8 @@ function App() {
               )}
               {devicePos && (
                 <dl className="details">
-                  <Row
-                    label="Latitude"
-                    value={devicePos.lat.toFixed(5)}
-                  />
-                  <Row
-                    label="Longitude"
-                    value={devicePos.lon.toFixed(5)}
-                  />
+                  <Row label="Latitude" value={devicePos.lat.toFixed(5)} />
+                  <Row label="Longitude" value={devicePos.lon.toFixed(5)} />
                   <Row
                     label="Précision"
                     value={
@@ -509,7 +583,9 @@ function App() {
                 disabled={deviceStatus === "asking"}
                 style={{ marginTop: "1rem" }}
               >
-                {devicePos ? "Actualiser ma position" : "Utiliser ma position précise"}
+                {devicePos
+                  ? "Actualiser ma position"
+                  : "Utiliser ma position précise"}
               </button>
             </Panel>
           )}
