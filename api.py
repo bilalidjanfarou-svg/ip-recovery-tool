@@ -1,19 +1,19 @@
 ﻿import ipaddress
+import logging
 import time
-from fastapi.middleware.cors import CORSMiddleware
 
 import requests
 from fastapi import FastAPI, HTTPException, Request
-import logging
+from fastapi.middleware.cors import CORSMiddleware
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("uvicorn.error")
+
 app = FastAPI(title="IP Recovery API", version="1.0.0")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET"],
     allow_headers=["*"],
 )
 
@@ -72,7 +72,8 @@ def server_ip():
     """Retourne l'adresse IP publique du serveur qui héberge l'API."""
     try:
         data = cached_get_json(IPIFY_URL)
-    except requests.exceptions.RequestException:
+    except requests.exceptions.RequestException as exc:
+        logger.error("Échec de l'appel à ipify : %s", exc)
         raise HTTPException(
             status_code=502,
             detail="Impossible de joindre le service ipify",
@@ -93,7 +94,8 @@ def geo(ip: str):
 
     try:
         return cached_get_json(IPINFO_URL.format(ip=ip))
-    except requests.exceptions.RequestException:
+    except requests.exceptions.RequestException as exc:
+        logger.error("Échec de l'appel à ipinfo.io : %s", exc)
         raise HTTPException(
             status_code=502,
             detail="Impossible de joindre le service ipinfo.io",
