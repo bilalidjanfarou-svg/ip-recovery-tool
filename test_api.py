@@ -127,3 +127,22 @@ def test_cache_expire_apres_le_ttl(mock_get):
 def test_cors_autorise_les_autres_origines():
     response = client.get("/", headers={"Origin": "http://localhost:5173"})
     assert response.headers["access-control-allow-origin"] in ("*", "http://localhost:5173")
+
+
+
+@patch("api.requests.get")
+def test_geo_expose_reseau_et_fuseau(mock_get):
+    mock_get.return_value = fake_response(
+        {
+            "ip": "196.170.84.16",
+            "success": True,
+            "country_code": "TG",
+            "continent": "Africa",
+            "connection": {"asn": 24691, "org": "TogoTelecom"},
+            "timezone": {"id": "Africa/Lome", "utc": "+00:00"},
+        }
+    )
+    body = client.get("/geo/196.170.84.16").json()
+    assert body["asn"] == 24691
+    assert body["timezone"] == "Africa/Lome"
+    assert body["continent"] == "Africa"

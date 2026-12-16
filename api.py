@@ -45,16 +45,22 @@ def cached_get_json(url: str, ttl: int = CACHE_TTL) -> dict:
 def normalize_geo(data: dict) -> dict:
     """Traduit la réponse du service de géolocalisation vers le format de notre API."""
     connection = data.get("connection") or {}
+    timezone = data.get("timezone") or {}
     lat = data.get("latitude")
     lon = data.get("longitude")
     return {
         "ip": data.get("ip"),
         "city": data.get("city"),
         "region": data.get("region"),
+        "postal": data.get("postal"),
         "country": data.get("country_code"),
         "country_name": data.get("country"),
+        "continent": data.get("continent"),
         "loc": f"{lat},{lon}" if lat is not None and lon is not None else None,
         "org": connection.get("org") or connection.get("isp"),
+        "asn": connection.get("asn"),
+        "timezone": timezone.get("id"),
+        "utc_offset": timezone.get("utc"),
     }
 
 
