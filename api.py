@@ -1,5 +1,6 @@
 ﻿import ipaddress
 import logging
+import os
 import time
 
 import requests
@@ -19,12 +20,13 @@ app.add_middleware(
 
 IPIFY_URL = "https://api.ipify.org?format=json"
 IPINFO_URL = "https://ipinfo.io/{ip}/json"
+IPINFO_TOKEN = os.getenv("IPINFO_TOKEN")
 
 CACHE_TTL = 300  # durée de vie du cache en secondes (5 minutes)
 _cache: dict = {}
 
 
-def cached_get_json(url: str, ttl: int = CACHE_TTL) -> dict:
+def cached_get_json(url: str, ttl: int = CACHE_TTL, headers: dict | None = None) -> dict:
     """
     Appelle une URL et retourne sa réponse JSON.
     Si la même URL a déjà été appelée il y a moins de `ttl` secondes,
@@ -35,7 +37,7 @@ def cached_get_json(url: str, ttl: int = CACHE_TTL) -> dict:
     if entry and now - entry[0] < ttl:
         return entry[1]
 
-    response = requests.get(url, timeout=5)
+    response = requests.get(url, headers=headers, timeout=5)
     response.raise_for_status()
     data = response.json()
     _cache[url] = (now, data)
@@ -92,8 +94,10 @@ def geo(ip: str):
             detail=f"'{ip}' n'est pas une adresse IP valide",
         )
 
+    headers = {"Authorization": f"Bearer {IPINFO_TOKEN}"} if IPINFO_TOKEN else None
+
     try:
-        return cached_get_json(IPINFO_URL.format(ip=ip))
+        return cached_get_json(IPINFO_URL.format(ip=ip), headers=headers)
     except requests.exceptions.RequestException as exc:
         logger.error("Échec de l'appel à ipinfo.io : %s", exc)
         raise HTTPException(
