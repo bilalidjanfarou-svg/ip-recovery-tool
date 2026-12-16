@@ -27,9 +27,10 @@ pip install -r requirements.txt
 
 ## Démo en ligne
 
-API déployée sur Render : https://ip-recovery-tool.onrender.com/docs
+- Page web : https://frontend1-ashen-one.vercel.app
+- API (documentation Swagger) : https://ip-recovery-tool.onrender.com/docs
 
-> Hébergée sur l'offre gratuite : après une période d'inactivité, la première requête peut prendre environ 30 secondes (démarrage à froid).
+> L'API est hébergée sur une offre gratuite : après une période d'inactivité, la première requête peut prendre environ 30 secondes (démarrage à froid).
 
 ### Script CLI
 
