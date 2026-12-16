@@ -62,3 +62,7 @@ Les services gratuits (ipify, ipinfo.io) limitent le nombre de requêtes par jou
 - Gérer les erreurs réseau côté API (réponses 502/504 propres)
 - Ajouter des tests avec pytest
 - Dockeriser l'application
+
+## Détails techniques
+
+- Les réponses des services externes sont mises en cache en mémoire pendant 5 minutes pour limiter les appels.
