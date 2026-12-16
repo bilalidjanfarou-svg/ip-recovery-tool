@@ -1,4 +1,5 @@
 ﻿import ipaddress
+import time
 
 import requests
 from fastapi import FastAPI, HTTPException, Request
@@ -7,6 +8,27 @@ app = FastAPI(title="IP Recovery API", version="1.0.0")
 
 IPIFY_URL = "https://api.ipify.org?format=json"
 IPINFO_URL = "https://ipinfo.io/{ip}/json"
+
+CACHE_TTL = 300  # durée de vie du cache en secondes (5 minutes)
+_cache: dict = {}
+
+
+def cached_get_json(url: str, ttl: int = CACHE_TTL) -> dict:
+    """
+    Appelle une URL et retourne sa réponse JSON.
+    Si la même URL a déjà été appelée il y a moins de `ttl` secondes,
+    retourne la réponse mémorisée sans refaire d'appel réseau.
+    """
+    now = time.time()
+    entry = _cache.get(url)
+    if entry and now - entry[0] < ttl:
+        return entry[1]
+
+    response = requests.get(url, timeout=5)
+    response.raise_for_status()
+    data = response.json()
+    _cache[url] = (now, data)
+    return data
 
 
 def extract_client_ip(request: Request) -> str:
@@ -38,14 +60,13 @@ def my_ip(request: Request):
 def server_ip():
     """Retourne l'adresse IP publique du serveur qui héberge l'API."""
     try:
-        response = requests.get(IPIFY_URL, timeout=5)
-        response.raise_for_status()
+        data = cached_get_json(IPIFY_URL)
     except requests.exceptions.RequestException:
         raise HTTPException(
             status_code=502,
             detail="Impossible de joindre le service ipify",
         )
-    return {"server_public_ip": response.json()["ip"]}
+    return {"server_public_ip": data["ip"]}
 
 
 @app.get("/geo/{ip}")
@@ -60,11 +81,9 @@ def geo(ip: str):
         )
 
     try:
-        response = requests.get(IPINFO_URL.format(ip=ip), timeout=5)
-        response.raise_for_status()
+        return cached_get_json(IPINFO_URL.format(ip=ip))
     except requests.exceptions.RequestException:
         raise HTTPException(
             status_code=502,
             detail="Impossible de joindre le service ipinfo.io",
         )
-    return response.json()

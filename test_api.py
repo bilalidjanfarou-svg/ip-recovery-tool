@@ -1,11 +1,19 @@
 from unittest.mock import MagicMock, patch
 
+import pytest
 import requests
 from fastapi.testclient import TestClient
 
+import api
 from api import app
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def vider_le_cache():
+    """Vide le cache avant chaque test pour qu'ils restent indépendants."""
+    api._cache.clear()
 
 
 def fake_response(json_data):
@@ -68,3 +76,22 @@ def test_geo_service_indisponible(mock_get):
     mock_get.side_effect = requests.exceptions.Timeout()
     response = client.get("/geo/8.8.8.8")
     assert response.status_code == 502
+
+
+@patch("api.requests.get")
+def test_cache_evite_le_deuxieme_appel(mock_get):
+    mock_get.return_value = fake_response({"city": "Lomé", "country": "TG"})
+    client.get("/geo/8.8.8.8")
+    client.get("/geo/8.8.8.8")
+    assert mock_get.call_count == 1
+
+
+@patch("api.requests.get")
+def test_cache_expire_apres_le_ttl(mock_get):
+    mock_get.return_value = fake_response({"ip": "41.207.1.1"})
+    client.get("/server-ip")
+    # On vieillit artificiellement l'entrée pour simuler 10 minutes écoulées
+    for url, (heure, data) in list(api._cache.items()):
+        api._cache[url] = (heure - 600, data)
+    client.get("/server-ip")
+    assert mock_get.call_count == 2
