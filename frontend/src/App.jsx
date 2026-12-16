@@ -18,12 +18,70 @@ function countryName(code) {
   }
 }
 
+// Horloge qui se met à jour chaque seconde, dans le fuseau horaire donné
+function useClock(timeZone) {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  if (!timeZone) return null;
+  try {
+    return new Intl.DateTimeFormat("fr-FR", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    }).format(now);
+  } catch {
+    return null;
+  }
+}
+
+function Skeleton() {
+  return <span className="skeleton" />;
+}
+
+function Stat({ label, value, sub, mono = false, loading = false }) {
+  return (
+    <section className="panel">
+      <div className="stat-label">{label}</div>
+      <div className={mono ? "stat-value mono" : "stat-value"}>
+        {loading ? <Skeleton /> : (value ?? "Inconnu")}
+      </div>
+      {sub && !loading && <div className="stat-sub">{sub}</div>}
+    </section>
+  );
+}
+
+function Panel({ title, children }) {
+  return (
+    <section className="panel">
+      <h2 className="panel-title">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Row({ label, value, loading = false }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{loading ? <Skeleton /> : (value ?? "Inconnu")}</dd>
+    </div>
+  );
+}
+
 function App() {
   const [ip, setIp] = useState(null);
   const [geo, setGeo] = useState(null);
   const [error, setError] = useState(null);
   const [geoError, setGeoError] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const clock = useClock(geo?.timezone);
 
   useEffect(() => {
     async function load() {
@@ -33,7 +91,8 @@ function App() {
 
         try {
           setGeo(await getJson(`/geo/${data.your_ip}`));
-        } catch {
+        } catch (err) {
+          console.error("Erreur géolocalisation :", err);
           setGeoError("La localisation est indisponible pour le moment.");
         }
       } catch (err) {
@@ -47,72 +106,151 @@ function App() {
     load();
   }, []);
 
+  const waitingIp = loading && !ip;
+  const ipVersion = ip ? (ip.includes(":") ? "IPv6" : "IPv4") : null;
+  const place = geo
+    ? [geo.region, geo.postal].filter(Boolean).join(" · ")
+    : null;
+  const asn = geo?.asn
+    ? String(geo.asn).startsWith("AS")
+      ? String(geo.asn)
+      : `AS${geo.asn}`
+    : null;
+
+  const status = error ? "error" : ip ? "ok" : "loading";
+  const statusLabel = {
+    ok: "API en ligne",
+    error: "API injoignable",
+    loading: "Connexion...",
+  }[status];
+
+  const countryValue = geo?.country ? (
+    <>
+      <img
+        className="flag"
+        src={`https://flagcdn.com/w40/${geo.country.toLowerCase()}.png`}
+        alt=""
+        onError={(e) => {
+          e.currentTarget.style.display = "none";
+        }}
+      />
+      {countryName(geo.country)}
+    </>
+  ) : null;
+
+  let mapSrc = null;
   let mapUrl = null;
   if (geo?.loc) {
-    const [lat, lon] = geo.loc.split(",");
-    mapUrl = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=10/${lat}/${lon}`;
+    const [lat, lon] = geo.loc.split(",").map(Number);
+    if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+      const d = 0.15;
+      mapSrc = `https://www.openstreetmap.org/export/embed.html?bbox=${lon - d},${lat - d},${lon + d},${lat + d}&layer=mapnik&marker=${lat},${lon}`;
+      mapUrl = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=10/${lat}/${lon}`;
+    }
   }
 
   return (
-    <main className="card">
-      <h1>Quelle est mon adresse IP ?</h1>
+    <div className="dashboard">
+      <header className="topbar">
+        <div className="brand">
+          <div className="brand-icon">🌐</div>
+          <div>
+            <h1>Tableau de bord IP</h1>
+            <p>Votre adresse IP et sa localisation approximative</p>
+          </div>
+        </div>
+        <span className={`pill ${status}`}>
+          <span className="dot" />
+          {statusLabel}
+        </span>
+      </header>
 
-      {loading && !ip && (
-        <p className="status">
-          Chargement... (la première requête peut prendre 30 secondes)
+      {waitingIp && (
+        <p className="banner">
+          Connexion à l'API... (la première requête peut prendre 30 secondes)
         </p>
       )}
-      {error && <p className="status error">{error}</p>}
+      {error && <p className="banner error">{error}</p>}
+      {geoError && <p className="banner error">{geoError}</p>}
 
-      {ip && (
-        <div className="ip-box">
-          <span className="label">Votre adresse IP</span>
-          <strong className="ip">{ip}</strong>
-        </div>
-      )}
+      <div className="stats">
+        <Stat
+          label="Adresse IP"
+          value={ip}
+          sub={ipVersion}
+          mono
+          loading={waitingIp}
+        />
+        <Stat
+          label="Pays"
+          value={countryValue}
+          sub={geo?.continent}
+          loading={loading}
+        />
+        <Stat label="Ville" value={geo?.city} sub={place} loading={loading} />
+        <Stat
+          label="Fournisseur d'accès"
+          value={geo?.org}
+          sub={asn}
+          loading={loading}
+        />
+      </div>
 
-      {ip && loading && <p className="status">Recherche de la localisation...</p>}
-      {geoError && <p className="status error">{geoError}</p>}
-
-      {geo && (
-        <>
-          <dl className="details">
-            <div>
-              <dt>Ville</dt>
-              <dd>{geo.city ?? "Inconnue"}</dd>
-            </div>
-            <div>
-              <dt>Région</dt>
-              <dd>{geo.region ?? "Inconnue"}</dd>
-            </div>
-            <div>
-              <dt>Pays</dt>
-              <dd>{geo.country ? countryName(geo.country) : "Inconnu"}</dd>
-            </div>
-            <div>
-              <dt>Fournisseur d'accès</dt>
-              <dd>{geo.org ?? "Inconnu"}</dd>
-            </div>
-          </dl>
-
-          {mapUrl && (
-            <a
-              className="map-link"
-              href={mapUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Voir sur la carte
-            </a>
+      <div className="main-grid">
+        <Panel title="Localisation approximative">
+          {loading ? (
+            <div className="map-placeholder">Chargement de la carte...</div>
+          ) : mapSrc ? (
+            <>
+              <iframe
+                className="map-frame"
+                title="Carte de la localisation approximative"
+                src={mapSrc}
+                loading="lazy"
+              />
+              <a
+                className="map-link"
+                href={mapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Ouvrir dans OpenStreetMap
+              </a>
+            </>
+          ) : (
+            <div className="map-placeholder">Carte indisponible</div>
           )}
+        </Panel>
 
-          <p className="note">
-            La localisation est approximative : elle correspond souvent à la
-            position de votre fournisseur d'accès, pas à votre adresse exacte.
-          </p>
-        </>
-      )}
-    </main>
+        <div className="side">
+          <Panel title="Réseau">
+            <dl className="details">
+              <Row label="Organisation" value={geo?.org} loading={loading} />
+              <Row label="Numéro ASN" value={asn} loading={loading} />
+              <Row label="Version" value={ipVersion} loading={waitingIp} />
+              <Row label="Continent" value={geo?.continent} loading={loading} />
+            </dl>
+          </Panel>
+
+          <Panel title="Heure locale">
+            {loading ? (
+              <Skeleton />
+            ) : (
+              <div className="clock">{clock ?? "--:--:--"}</div>
+            )}
+            <dl className="details">
+              <Row label="Fuseau horaire" value={geo?.timezone} loading={loading} />
+              <Row label="Décalage UTC" value={geo?.utc_offset} loading={loading} />
+            </dl>
+          </Panel>
+        </div>
+      </div>
+
+      <p className="note">
+        La localisation est approximative : elle correspond souvent à la
+        position de votre fournisseur d'accès, pas à votre adresse exacte.
+      </p>
+    </div>
   );
 }
 
