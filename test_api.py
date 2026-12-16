@@ -95,3 +95,7 @@ def test_cache_expire_apres_le_ttl(mock_get):
         api._cache[url] = (heure - 600, data)
     client.get("/server-ip")
     assert mock_get.call_count == 2
+
+def test_cors_autorise_les_autres_origines():
+    response = client.get("/", headers={"Origin": "http://localhost:5173"})
+    assert response.headers["access-control-allow-origin"] == "*"

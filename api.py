@@ -1,10 +1,18 @@
 ﻿import ipaddress
 import time
+from fastapi.middleware.cors import CORSMiddleware
 
 import requests
 from fastapi import FastAPI, HTTPException, Request
 
 app = FastAPI(title="IP Recovery API", version="1.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 IPIFY_URL = "https://api.ipify.org?format=json"
 IPINFO_URL = "https://ipinfo.io/{ip}/json"
