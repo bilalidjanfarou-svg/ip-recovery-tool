@@ -67,6 +67,26 @@ function saveHistory(items) {
   }
 }
 
+// Distance en km entre deux points GPS (formule de haversine)
+function distanceKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+// Adresses de la carte intégrée et du lien OpenStreetMap pour un point donné
+function buildMap(lat, lon, span, zoom) {
+  return {
+    src: `https://www.openstreetmap.org/export/embed.html?bbox=${lon - span},${lat - span},${lon + span},${lat + span}&layer=mapnik&marker=${lat},${lon}`,
+    url: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=${zoom}/${lat}/${lon}`,
+  };
+}
+
 // Horloge qui se met à jour chaque seconde, dans le fuseau horaire donné
 function useClock(timeZone) {
   const [now, setNow] = useState(() => new Date());
@@ -133,6 +153,11 @@ function App() {
   const [geoLoading, setGeoLoading] = useState(false); // recherche en cours
   const [query, setQuery] = useState("");
   const [history, setHistory] = useState(loadHistory);
+
+  // Position réelle de l'appareil (demandée au navigateur, jamais envoyée à l'API)
+  const [devicePos, setDevicePos] = useState(null);
+  const [deviceStatus, setDeviceStatus] = useState("idle"); // idle | asking | denied | unavailable
+  const [mapView, setMapView] = useState("ip"); // ip | device
 
   const clock = useClock(geo?.timezone);
 
@@ -212,6 +237,30 @@ function App() {
     }
   }
 
+  function locateDevice() {
+    if (!("geolocation" in navigator)) {
+      setDeviceStatus("unavailable");
+      return;
+    }
+    setDeviceStatus("asking");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setDevicePos({
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+        });
+        setDeviceStatus("idle");
+        setMapView("device");
+      },
+      (err) => {
+        // code 1 : refus de l'utilisateur ; autres : position indisponible ou délai dépassé
+        setDeviceStatus(err.code === 1 ? "denied" : "unavailable");
+      },
+      { timeout: 10000, maximumAge: 60000 }
+    );
+  }
+
   const busy = loading || geoLoading;
   const waitingIp = loading && !currentIp;
   const isOwn = currentIp !== null && currentIp === myIp;
@@ -250,16 +299,36 @@ function App() {
     </>
   ) : null;
 
-  let mapSrc = null;
-  let mapUrl = null;
+  // Point de l'IP sur la carte
+  let ipPoint = null;
   if (geo?.loc) {
     const [lat, lon] = geo.loc.split(",").map(Number);
     if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
-      const d = 0.15;
-      mapSrc = `https://www.openstreetmap.org/export/embed.html?bbox=${lon - d},${lat - d},${lon + d},${lat + d}&layer=mapnik&marker=${lat},${lon}`;
-      mapUrl = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=10/${lat}/${lon}`;
+      ipPoint = { lat, lon };
     }
   }
+
+  // La comparaison n'a de sens que pour l'IP du visiteur lui-même
+  const showDevice = isOwn && devicePos !== null;
+  const activeView = showDevice ? mapView : "ip";
+  let map = null;
+  if (activeView === "device") {
+    map = buildMap(devicePos.lat, devicePos.lon, 0.02, 15);
+  } else if (ipPoint) {
+    map = buildMap(ipPoint.lat, ipPoint.lon, 0.15, 10);
+  }
+  const gapKm =
+    showDevice && ipPoint
+      ? distanceKm(devicePos.lat, devicePos.lon, ipPoint.lat, ipPoint.lon)
+      : null;
+
+  const deviceMessage = {
+    asking: "En attente de l'autorisation de votre navigateur...",
+    denied:
+      "Autorisation refusée. Vous pouvez la réactiver dans les réglages du site (icône à gauche de l'adresse).",
+    unavailable:
+      "Position indisponible (pas de signal, ou fonction non supportée).",
+  }[deviceStatus];
 
   return (
     <div className="dashboard">
@@ -324,7 +393,12 @@ function App() {
           sub={geo?.continent}
           loading={busy}
         />
-        <Stat label="Ville" value={geo?.city} sub={place} loading={busy} />
+        <Stat
+          label="Ville (selon l'IP)"
+          value={geo?.city}
+          sub={place}
+          loading={busy}
+        />
         <Stat
           label="Fournisseur d'accès"
           value={geo?.org}
@@ -334,25 +408,46 @@ function App() {
       </div>
 
       <div className="main-grid">
-        <Panel title="Localisation approximative">
+        <Panel title="Localisation">
           {busy ? (
             <div className="map-placeholder">Chargement de la carte...</div>
-          ) : mapSrc ? (
+          ) : map ? (
             <>
+              {showDevice && (
+                <div className="map-tabs">
+                  <button
+                    type="button"
+                    className={activeView === "ip" ? "tab active" : "tab"}
+                    onClick={() => setMapView("ip")}
+                  >
+                    Position selon l'IP
+                  </button>
+                  <button
+                    type="button"
+                    className={activeView === "device" ? "tab active" : "tab"}
+                    onClick={() => setMapView("device")}
+                  >
+                    Ma position précise
+                  </button>
+                </div>
+              )}
               <iframe
+                key={map.src}
                 className="map-frame"
-                title="Carte de la localisation approximative"
-                src={mapSrc}
+                title="Carte de la localisation"
+                src={map.src}
                 loading="lazy"
               />
-              <a
-                className="map-link"
-                href={mapUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Ouvrir dans OpenStreetMap
-              </a>
+              <div className="map-actions">
+                <a
+                  className="map-link"
+                  href={map.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Ouvrir dans OpenStreetMap
+                </a>
+              </div>
             </>
           ) : (
             <div className="map-placeholder">Carte indisponible</div>
@@ -360,6 +455,65 @@ function App() {
         </Panel>
 
         <div className="side">
+          {isOwn && (
+            <Panel title="Position de l'appareil">
+              {!devicePos && (
+                <p className="device-text">
+                  La position par IP est celle de votre fournisseur d'accès. Le
+                  navigateur peut donner la position réelle de votre appareil,
+                  si vous l'autorisez. Elle reste dans votre navigateur et
+                  n'est envoyée à aucun serveur.
+                </p>
+              )}
+              {deviceMessage && (
+                <p
+                  className={
+                    deviceStatus === "asking"
+                      ? "device-text"
+                      : "device-text error"
+                  }
+                >
+                  {deviceMessage}
+                </p>
+              )}
+              {devicePos && (
+                <dl className="details">
+                  <Row
+                    label="Latitude"
+                    value={devicePos.lat.toFixed(5)}
+                  />
+                  <Row
+                    label="Longitude"
+                    value={devicePos.lon.toFixed(5)}
+                  />
+                  <Row
+                    label="Précision"
+                    value={
+                      devicePos.accuracy >= 1000
+                        ? `± ${(devicePos.accuracy / 1000).toFixed(1)} km`
+                        : `± ${Math.round(devicePos.accuracy)} m`
+                    }
+                  />
+                </dl>
+              )}
+              {gapKm !== null && (
+                <p className="gap">
+                  Écart avec la position donnée par l'IP :{" "}
+                  <strong>{Math.round(gapKm)} km</strong>
+                </p>
+              )}
+              <button
+                className="btn"
+                type="button"
+                onClick={locateDevice}
+                disabled={deviceStatus === "asking"}
+                style={{ marginTop: "1rem" }}
+              >
+                {devicePos ? "Actualiser ma position" : "Utiliser ma position précise"}
+              </button>
+            </Panel>
+          )}
+
           <Panel title="Réseau">
             <dl className="details">
               <Row label="Organisation" value={geo?.org} loading={busy} />
@@ -417,7 +571,7 @@ function App() {
       </div>
 
       <p className="note">
-        La localisation est approximative : elle correspond souvent à la
+        La localisation par IP est approximative : elle correspond souvent à la
         position de votre fournisseur d'accès, pas à votre adresse exacte.
       </p>
     </div>
