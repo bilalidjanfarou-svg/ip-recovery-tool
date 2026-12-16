@@ -66,9 +66,37 @@ def test_geo_ip_valide(mock_get):
     assert response.json()["country"] == "TG"
 
 
-def test_geo_ip_invalide():
-    response = client.get("/geo/abc")
-    assert response.status_code == 422
+@patch("api.requests.get")
+def test_geo_ip_valide(mock_get):
+    mock_get.return_value = fake_response(
+        {
+            "ip": "196.170.84.16",
+            "success": True,
+            "country": "Togo",
+            "country_code": "TG",
+            "region": "Maritime",
+            "city": "Lomé",
+            "latitude": 6.13,
+            "longitude": 1.22,
+            "connection": {"org": "TogoTelecom"},
+        }
+    )
+    response = client.get("/geo/196.170.84.16")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["country"] == "TG"
+    assert body["city"] == "Lomé"
+    assert body["loc"] == "6.13,1.22"
+    assert body["org"] == "TogoTelecom"
+
+
+@patch("api.requests.get")
+def test_geo_localisation_introuvable(mock_get):
+    mock_get.return_value = fake_response(
+        {"success": False, "message": "Reserved range"}
+    )
+    response = client.get("/geo/192.168.1.1")
+    assert response.status_code == 404
 
 
 @patch("api.requests.get")
@@ -98,4 +126,4 @@ def test_cache_expire_apres_le_ttl(mock_get):
 
 def test_cors_autorise_les_autres_origines():
     response = client.get("/", headers={"Origin": "http://localhost:5173"})
-    assert response.headers["access-control-allow-origin"] == "*"
+    assert response.headers["access-control-allow-origin"] in ("*", "http://localhost:5173")

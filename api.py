@@ -1,6 +1,5 @@
 ﻿import ipaddress
 import logging
-import os
 import time
 
 import requests
@@ -19,14 +18,13 @@ app.add_middleware(
 )
 
 IPIFY_URL = "https://api.ipify.org?format=json"
-IPINFO_URL = "https://ipinfo.io/{ip}/json"
-IPINFO_TOKEN = os.getenv("IPINFO_TOKEN")
+GEO_URL = "https://ipwho.is/{ip}"
 
 CACHE_TTL = 300  # durée de vie du cache en secondes (5 minutes)
 _cache: dict = {}
 
 
-def cached_get_json(url: str, ttl: int = CACHE_TTL, headers: dict | None = None) -> dict:
+def cached_get_json(url: str, ttl: int = CACHE_TTL) -> dict:
     """
     Appelle une URL et retourne sa réponse JSON.
     Si la même URL a déjà été appelée il y a moins de `ttl` secondes,
@@ -37,11 +35,27 @@ def cached_get_json(url: str, ttl: int = CACHE_TTL, headers: dict | None = None)
     if entry and now - entry[0] < ttl:
         return entry[1]
 
-    response = requests.get(url, headers=headers, timeout=5)
+    response = requests.get(url, timeout=5)
     response.raise_for_status()
     data = response.json()
     _cache[url] = (now, data)
     return data
+
+
+def normalize_geo(data: dict) -> dict:
+    """Traduit la réponse du service de géolocalisation vers le format de notre API."""
+    connection = data.get("connection") or {}
+    lat = data.get("latitude")
+    lon = data.get("longitude")
+    return {
+        "ip": data.get("ip"),
+        "city": data.get("city"),
+        "region": data.get("region"),
+        "country": data.get("country_code"),
+        "country_name": data.get("country"),
+        "loc": f"{lat},{lon}" if lat is not None and lon is not None else None,
+        "org": connection.get("org") or connection.get("isp"),
+    }
 
 
 def extract_client_ip(request: Request) -> str:
@@ -94,13 +108,19 @@ def geo(ip: str):
             detail=f"'{ip}' n'est pas une adresse IP valide",
         )
 
-    headers = {"Authorization": f"Bearer {IPINFO_TOKEN}"} if IPINFO_TOKEN else None
-
     try:
-        return cached_get_json(IPINFO_URL.format(ip=ip), headers=headers)
+        data = cached_get_json(GEO_URL.format(ip=ip))
     except requests.exceptions.RequestException as exc:
-        logger.error("Échec de l'appel à ipinfo.io : %s", exc)
+        logger.error("Échec de l'appel au service de géolocalisation : %s", exc)
         raise HTTPException(
             status_code=502,
-            detail="Impossible de joindre le service ipinfo.io",
+            detail="Impossible de joindre le service de géolocalisation",
         )
+
+    if data.get("success") is False:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Localisation introuvable : {data.get('message', 'raison inconnue')}",
+        )
+
+    return normalize_geo(data)
