@@ -25,6 +25,12 @@ pip install -r requirements.txt
 
 ## Utilisation
 
+## Démo en ligne
+
+API déployée sur Render : https://ip-recovery-tool.onrender.com/docs
+
+> Hébergée sur l'offre gratuite : après une période d'inactivité, la première requête peut prendre environ 30 secondes (démarrage à froid).
+
 ### Script CLI
 
 ```bash
