@@ -1,0 +1,70 @@
+from unittest.mock import MagicMock, patch
+
+import requests
+from fastapi.testclient import TestClient
+
+from api import app
+
+client = TestClient(app)
+
+
+def fake_response(json_data):
+    """Fabrique une fausse réponse de requests, sans appel réseau."""
+    mock = MagicMock()
+    mock.json.return_value = json_data
+    mock.raise_for_status.return_value = None
+    return mock
+
+
+def test_root_liste_les_endpoints():
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "/my-ip" in response.json()["endpoints"]
+
+
+def test_my_ip_sans_proxy():
+    response = client.get("/my-ip")
+    assert response.status_code == 200
+    assert "your_ip" in response.json()
+
+
+def test_my_ip_avec_x_forwarded_for():
+    response = client.get(
+        "/my-ip", headers={"X-Forwarded-For": "196.170.84.16, 10.0.0.1"}
+    )
+    assert response.json() == {"your_ip": "196.170.84.16"}
+
+
+@patch("api.requests.get")
+def test_server_ip_succes(mock_get):
+    mock_get.return_value = fake_response({"ip": "41.207.1.1"})
+    response = client.get("/server-ip")
+    assert response.status_code == 200
+    assert response.json() == {"server_public_ip": "41.207.1.1"}
+
+
+@patch("api.requests.get")
+def test_server_ip_service_indisponible(mock_get):
+    mock_get.side_effect = requests.exceptions.ConnectionError()
+    response = client.get("/server-ip")
+    assert response.status_code == 502
+
+
+@patch("api.requests.get")
+def test_geo_ip_valide(mock_get):
+    mock_get.return_value = fake_response({"city": "Lomé", "country": "TG"})
+    response = client.get("/geo/8.8.8.8")
+    assert response.status_code == 200
+    assert response.json()["country"] == "TG"
+
+
+def test_geo_ip_invalide():
+    response = client.get("/geo/abc")
+    assert response.status_code == 422
+
+
+@patch("api.requests.get")
+def test_geo_service_indisponible(mock_get):
+    mock_get.side_effect = requests.exceptions.Timeout()
+    response = client.get("/geo/8.8.8.8")
+    assert response.status_code == 502
