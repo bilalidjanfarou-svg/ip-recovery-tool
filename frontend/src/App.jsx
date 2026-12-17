@@ -19,11 +19,13 @@ import {
 import Home from "./pages/Home";
 import Search from "./pages/Search";
 import History from "./pages/History";
+import About from "./pages/About";
 
 const TITLES = {
   "/": "Tableau de bord",
-  "/search": "Recherche d'une adresse IP",
+  "/search": "Recherche",
   "/history": "Historique",
+  "/about": "Comment ça marche",
 };
 
 function navClass({ isActive }) {
@@ -60,15 +62,12 @@ function Layout() {
   // Recherche l'utilise dans un effet et ne doit pas se relancer pour rien
   const addToHistory = useCallback((entry) => {
     setHistory((prev) =>
-            [
+      [
         entry,
         ...prev.filter(
           (item) => (item.query ?? item.ip) !== (entry.query ?? entry.ip)
         ),
-      ].slice(
-        0,
-        HISTORY_MAX
-      )
+      ].slice(0, HISTORY_MAX)
     );
   }, []);
 
@@ -113,6 +112,9 @@ function Layout() {
               <span className="badge">{history.length}</span>
             )}
           </NavLink>
+          <NavLink to="/about" className={navClass}>
+            💡 Comment ça marche
+          </NavLink>
         </nav>
 
         <p className="sidebar-foot">
@@ -154,6 +156,7 @@ function Layout() {
               <History history={history} onClear={() => setHistory([])} />
             }
           />
+          <Route path="/about" element={<About />} />
           <Route
             path="*"
             element={
