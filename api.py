@@ -1,11 +1,13 @@
 ﻿import ipaddress
 import logging
+import math
 import re
 import socket
 import time
+from collections import defaultdict, deque
 
 import requests
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 logger = logging.getLogger("uvicorn.error")
@@ -25,6 +27,11 @@ GEO_URL = "https://ipwho.is/{ip}"
 CACHE_TTL = 300  # durée de vie du cache en secondes (5 minutes)
 _cache: dict = {}
 
+RATE_LIMIT = 30  # requêtes autorisées...
+RATE_WINDOW = 60  # ...par fenêtre de 60 secondes et par visiteur
+_hits: dict = defaultdict(deque)
+_last_cleanup = 0.0
+
 # Un nom de domaine : des étiquettes séparées par des points, TLD commençant par une lettre
 DOMAIN_RE = re.compile(
     r"^(?=.{1,253}$)"
@@ -32,6 +39,37 @@ DOMAIN_RE = re.compile(
     r"[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$"
 )
 MAX_RESOLVED_IPS = 10
+
+
+def rate_limit(request: Request) -> None:
+    """
+    Refuse la requête (429) si ce visiteur a déjà fait RATE_LIMIT requêtes
+    pendant les RATE_WINDOW dernières secondes (fenêtre glissante).
+    """
+    global _last_cleanup
+    now = time.time()
+    client = request.client.host if request.client else "inconnu"
+
+    # Nettoyage périodique des visiteurs inactifs, pour que la mémoire ne grossisse pas
+    if now - _last_cleanup > RATE_WINDOW:
+        _last_cleanup = now
+        inactifs = [k for k, v in _hits.items() if not v or now - v[-1] > RATE_WINDOW]
+        for key in inactifs:
+            del _hits[key]
+
+    hits = _hits[client]
+    while hits and now - hits[0] > RATE_WINDOW:
+        hits.popleft()
+
+    if len(hits) >= RATE_LIMIT:
+        retry_after = max(1, math.ceil(RATE_WINDOW - (now - hits[0])))
+        raise HTTPException(
+            status_code=429,
+            detail=f"Trop de requêtes : réessayez dans {retry_after} secondes",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    hits.append(now)
 
 
 def cached_get_json(url: str, ttl: int = CACHE_TTL) -> dict:
@@ -129,7 +167,7 @@ def my_ip(request: Request):
     return {"your_ip": extract_client_ip(request)}
 
 
-@app.get("/server-ip")
+@app.get("/server-ip", dependencies=[Depends(rate_limit)])
 def server_ip():
     """Retourne l'adresse IP publique du serveur qui héberge l'API."""
     try:
@@ -143,7 +181,7 @@ def server_ip():
     return {"server_public_ip": data["ip"]}
 
 
-@app.get("/geo/{ip}")
+@app.get("/geo/{ip}", dependencies=[Depends(rate_limit)])
 def geo(ip: str):
     """Retourne la géolocalisation approximative d'une adresse IP."""
     try:
@@ -172,7 +210,7 @@ def geo(ip: str):
     return normalize_geo(data)
 
 
-@app.get("/resolve/{domain}")
+@app.get("/resolve/{domain}", dependencies=[Depends(rate_limit)])
 def resolve(domain: str):
     """Retourne les adresses IP publiques associées à un nom de domaine."""
     name = normalize_domain(domain)

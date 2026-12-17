@@ -13,8 +13,9 @@ client = TestClient(app)
 
 @pytest.fixture(autouse=True)
 def vider_le_cache():
-    """Vide le cache avant chaque test pour qu'ils restent indépendants."""
+    """Vide le cache et les compteurs avant chaque test pour qu'ils restent indépendants."""
     api._cache.clear()
+    api._hits.clear()
 
 
 def fake_response(json_data):
@@ -190,3 +191,17 @@ def test_resolve_refuse_une_adresse_ip():
 def test_resolve_refuse_un_nom_invalide():
     response = client.get("/resolve/nom_invalide")
     assert response.status_code == 422
+
+def test_limite_de_requetes(monkeypatch):
+    monkeypatch.setattr(api, "RATE_LIMIT", 3)
+    for _ in range(3):
+        assert client.get("/geo/abc").status_code == 422
+    response = client.get("/geo/abc")
+    assert response.status_code == 429
+    assert "retry-after" in response.headers
+
+
+def test_my_ip_n_est_pas_limite(monkeypatch):
+    monkeypatch.setattr(api, "RATE_LIMIT", 1)
+    for _ in range(5):
+        assert client.get("/my-ip").status_code == 200

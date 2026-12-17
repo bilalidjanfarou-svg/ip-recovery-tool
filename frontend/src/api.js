@@ -21,10 +21,10 @@ export async function getJson(path) {
 export function fetchGeo(ip) {
   return getJson(`/geo/${encodeURIComponent(ip)}`);
 }
-
 export function geoErrorMessage(err) {
-  // 404 (introuvable) et 422 (IP invalide) : le message de l'API est lisible
-  if (err.status === 404 || err.status === 422) {
+  // 404 (introuvable), 422 (saisie invalide) et 429 (trop de requêtes) :
+  // le message de l'API est lisible tel quel
+  if (err.status === 404 || err.status === 422 || err.status === 429) {
     return err.message;
   }
   return "La localisation est indisponible pour le moment.";
