@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 from fastapi.testclient import TestClient
+import socket
 
 import api
 from api import app
@@ -146,3 +147,46 @@ def test_geo_expose_reseau_et_fuseau(mock_get):
     assert body["asn"] == 24691
     assert body["timezone"] == "Africa/Lome"
     assert body["continent"] == "Africa"
+
+@patch("api.socket.getaddrinfo")
+def test_resolve_domaine(mock_dns):
+    mock_dns.return_value = [
+        (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2a00:1450:4007:80d::200e", 0, 0, 0)),
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("142.250.74.14", 0)),
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("142.250.74.14", 0)),
+    ]
+    response = client.get("/resolve/Google.com")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["domain"] == "google.com"
+    # doublon retiré, IPv4 placée avant IPv6
+    assert body["ips"] == [
+        {"ip": "142.250.74.14", "version": 4},
+        {"ip": "2a00:1450:4007:80d::200e", "version": 6},
+    ]
+
+
+@patch("api.socket.getaddrinfo")
+def test_resolve_ignore_les_adresses_privees(mock_dns):
+    mock_dns.return_value = [
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.1.10", 0)),
+    ]
+    response = client.get("/resolve/interne.example.com")
+    assert response.status_code == 404
+
+
+@patch("api.socket.getaddrinfo")
+def test_resolve_domaine_introuvable(mock_dns):
+    mock_dns.side_effect = socket.gaierror()
+    response = client.get("/resolve/ce-domaine-nexiste-pas.com")
+    assert response.status_code == 404
+
+
+def test_resolve_refuse_une_adresse_ip():
+    response = client.get("/resolve/8.8.8.8")
+    assert response.status_code == 422
+
+
+def test_resolve_refuse_un_nom_invalide():
+    response = client.get("/resolve/nom_invalide")
+    assert response.status_code == 422

@@ -1,5 +1,7 @@
 ﻿import ipaddress
 import logging
+import re
+import socket
 import time
 
 import requests
@@ -22,6 +24,14 @@ GEO_URL = "https://ipwho.is/{ip}"
 
 CACHE_TTL = 300  # durée de vie du cache en secondes (5 minutes)
 _cache: dict = {}
+
+# Un nom de domaine : des étiquettes séparées par des points, TLD commençant par une lettre
+DOMAIN_RE = re.compile(
+    r"^(?=.{1,253}$)"
+    r"([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
+    r"[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+)
+MAX_RESOLVED_IPS = 10
 
 
 def cached_get_json(url: str, ttl: int = CACHE_TTL) -> dict:
@@ -64,6 +74,36 @@ def normalize_geo(data: dict) -> dict:
     }
 
 
+def normalize_domain(raw: str) -> str:
+    """Nettoie et valide un nom de domaine (accents gérés via la forme IDNA)."""
+    domain = raw.strip().lower().rstrip(".")
+
+    try:
+        ipaddress.ip_address(domain)
+    except ValueError:
+        pass
+    else:
+        raise HTTPException(
+            status_code=422,
+            detail="C'est une adresse IP : utilisez la recherche par adresse",
+        )
+
+    try:
+        domain = domain.encode("idna").decode("ascii")
+    except UnicodeError:
+        raise HTTPException(
+            status_code=422,
+            detail=f"'{raw}' n'est pas un nom de domaine valide",
+        )
+
+    if not DOMAIN_RE.match(domain):
+        raise HTTPException(
+            status_code=422,
+            detail=f"'{raw}' n'est pas un nom de domaine valide",
+        )
+    return domain
+
+
 def extract_client_ip(request: Request) -> str:
     """
     Extrait l'IP du client, en tenant compte d'un éventuel reverse proxy
@@ -79,7 +119,7 @@ def extract_client_ip(request: Request) -> str:
 def root():
     return {
         "message": "Bienvenue sur l'API IP Recovery",
-        "endpoints": ["/my-ip", "/server-ip", "/geo/{ip}"],
+        "endpoints": ["/my-ip", "/server-ip", "/geo/{ip}", "/resolve/{domain}"],
     }
 
 
@@ -130,3 +170,39 @@ def geo(ip: str):
         )
 
     return normalize_geo(data)
+
+
+@app.get("/resolve/{domain}")
+def resolve(domain: str):
+    """Retourne les adresses IP publiques associées à un nom de domaine."""
+    name = normalize_domain(domain)
+
+    try:
+        infos = socket.getaddrinfo(name, None, proto=socket.IPPROTO_TCP)
+    except socket.gaierror:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Le domaine '{name}' est introuvable",
+        )
+
+    found: dict = {}
+    for info in infos:
+        address = info[4][0]
+        try:
+            parsed = ipaddress.ip_address(address)
+        except ValueError:
+            continue
+        # On ne garde que les adresses publiques : une adresse privée n'a pas
+        # de localisation, et ne doit pas révéler le réseau interne de l'hébergeur
+        if parsed.is_global:
+            found.setdefault(str(parsed), parsed.version)
+
+    if not found:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Aucune adresse publique trouvée pour '{name}'",
+        )
+
+    ips = [{"ip": ip, "version": version} for ip, version in found.items()]
+    ips.sort(key=lambda item: item["version"])  # IPv4 d'abord, l'ordre est conservé sinon
+    return {"domain": name, "ips": ips[:MAX_RESOLVED_IPS]}
