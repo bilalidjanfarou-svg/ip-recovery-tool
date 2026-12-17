@@ -636,3 +636,43 @@ a.history-item {
     flex-wrap: wrap;
   }
 }
+/* Adresses d'un domaine */
+.domain-panel {
+  margin-bottom: 1rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.8rem;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--accent);
+}
+
+.chip.active {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.chip-tag {
+  font-family: system-ui, sans-serif;
+  font-size: 0.7rem;
+  opacity: 0.75;
+}

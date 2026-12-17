@@ -60,7 +60,12 @@ function Layout() {
   // Recherche l'utilise dans un effet et ne doit pas se relancer pour rien
   const addToHistory = useCallback((entry) => {
     setHistory((prev) =>
-      [entry, ...prev.filter((item) => item.ip !== entry.ip)].slice(
+            [
+        entry,
+        ...prev.filter(
+          (item) => (item.query ?? item.ip) !== (entry.query ?? entry.ip)
+        ),
+      ].slice(
         0,
         HISTORY_MAX
       )
