@@ -16,7 +16,7 @@ Outil pour récupérer et comprendre une adresse IP, en trois parties :
 ## Fonctionnalités du tableau de bord
 
 - **Accueil** : IP du visiteur, pays (avec drapeau), ville, fournisseur d'accès, ASN, carte intégrée (OpenStreetMap), heure locale en direct, et comparaison avec la position réelle de l'appareil (API Geolocation du navigateur)
-- **Recherche** : n'importe quelle adresse IP, avec un lien partageable (`#/search?ip=8.8.8.8`)
+- **Recherche** : n'importe quelle adresse IP ou nom de domaine, avec un lien partageable (#/search?q=google.com)
 - **Historique** : les 8 dernières recherches, un clic relance la recherche
 - Menu latéral, indicateur d'état de l'API, chargements animés, gestion des erreurs
 - Bouton pour copier l'IP, mode clair et sombre (automatique, avec interrupteur manuel)
@@ -75,6 +75,7 @@ Documentation interactive (Swagger) : http://127.0.0.1:8000/docs
 | `GET /my-ip`     | IP du visiteur qui appelle l'API               |
 | `GET /server-ip` | IP publique du serveur qui héberge l'API       |
 | `GET /geo/{ip}`  | Géolocalisation approximative d'une adresse IP |
+| `GET /resolve/{domain}` | Adresses IP publiques d'un nom de domaine (résolution DNS) |
 
 `/geo/{ip}` renvoie : `ip`, `city`, `region`, `postal`, `country` (code), `country_name`, `continent`, `loc` (latitude,longitude), `org`, `asn`, `timezone`, `utc_offset`.
 
@@ -124,6 +125,7 @@ Chaque `git push` sur `main` redéploie automatiquement les deux.
 - L'historique des recherches est stocké uniquement dans le navigateur (`localStorage`), jamais envoyé à l'API.
 - La position précise de l'appareil n'est demandée qu'après un clic, avec l'autorisation du navigateur, et n'est envoyée à aucun serveur.
 - Chaque IP recherchée est transmise au service de géolocalisation (ipwho.is) pour obtenir sa localisation.
+- Un nom de domaine recherché est envoyé à l'API, qui interroge le DNS depuis le serveur : l'adresse affichée peut différer de celle que votre propre connexion obtiendrait (les grands sites répondent selon la région).
 
 ## Pourquoi la localisation par IP est approximative
 
@@ -138,6 +140,6 @@ Une adresse IP n'indique pas où se trouve un appareil : les bases de données s
 
 - Bouton « Copier l'IP » et interrupteur manuel clair/sombre
 - Plusieurs pages avec un menu latéral (Accueil, Recherche, Historique)
-- Recherche par nom de domaine (résolution DNS côté API)
+
 - Tests automatiques à chaque push (GitHub Actions)
 - Conteneurisation avec Docker
