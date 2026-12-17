@@ -15,12 +15,11 @@ Outil pour récupérer et comprendre une adresse IP, en trois parties :
 
 ## Fonctionnalités du tableau de bord
 
-- IP du visiteur, pays (avec drapeau), ville, fournisseur d'accès et numéro ASN
-- Carte intégrée (OpenStreetMap) et heure locale en direct selon le fuseau horaire de l'IP
-- Recherche de n'importe quelle adresse IP, avec historique des 8 dernières recherches
-- Position précise de l'appareil (API Geolocation du navigateur) et écart en kilomètres avec la position donnée par l'IP
-- Indicateur d'état de l'API, chargements animés, gestion des erreurs
-- Mode clair et sombre (automatique, avec interrupteur manuel), bouton pour copier l'IP
+- **Accueil** : IP du visiteur, pays (avec drapeau), ville, fournisseur d'accès, ASN, carte intégrée (OpenStreetMap), heure locale en direct, et comparaison avec la position réelle de l'appareil (API Geolocation du navigateur)
+- **Recherche** : n'importe quelle adresse IP, avec un lien partageable (`#/search?ip=8.8.8.8`)
+- **Historique** : les 8 dernières recherches, un clic relance la recherche
+- Menu latéral, indicateur d'état de l'API, chargements animés, gestion des erreurs
+- Bouton pour copier l'IP, mode clair et sombre (automatique, avec interrupteur manuel)
 
 ## Technologies
 
