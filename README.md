@@ -2,6 +2,18 @@
 
 Outil pour récupérer et comprendre une adresse IP, en trois parties :
 
+![CI](https://github.com/bilalidjanfarou-svg/ip-recovery-tool/actions/workflows/ci.yml/badge.svg)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B["Navigateur<br/>React · Vercel"] -->|"/my-ip · /geo · /resolve"| A["API FastAPI<br/>Render"]
+    A -->|"géolocalisation"| G["ipwho.is"]
+    A -->|"IP publique du serveur"| P["ipify"]
+    A -->|"noms de domaine"| D["DNS"]
+```
+
 - **Script CLI** (`script.py`) : affiche l'IP publique de la machine et sa géolocalisation approximative.
 - **API FastAPI** (`api.py`) : IP du visiteur, IP publique du serveur, géolocalisation d'une IP.
 - **Tableau de bord React** (`frontend/`) : affiche l'IP du visiteur, permet de rechercher n'importe quelle adresse et de comparer la localisation par IP avec la position réelle de l'appareil.
