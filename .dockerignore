@@ -1,0 +1,11 @@
+venv/
+frontend/
+.git/
+.github/
+docs/
+__pycache__/
+*.pyc
+.env
+test_api.py
+script.py
+README.md

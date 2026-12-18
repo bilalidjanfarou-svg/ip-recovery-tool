@@ -63,7 +63,8 @@ cd ip-recovery-tool
 python -m venv venv
 venv\Scripts\activate        # Windows
 # source venv/bin/activate   # Linux / Mac
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.txt        # pour utiliser l'API
+python -m pip install -r requirements-dev.txt    # pour lancer aussi les tests
 ```
 
 ## Utilisation
@@ -91,7 +92,7 @@ Documentation interactive (Swagger) : http://127.0.0.1:8000/docs
 
 `/geo/{ip}` renvoie : `ip`, `city`, `region`, `postal`, `country` (code), `country_name`, `continent`, `loc` (latitude,longitude), `org`, `asn`, `timezone`, `utc_offset`.
 
-Codes d'erreur : `422` (adresse invalide), `404` (localisation introuvable, par exemple une IP privée), `502` (service externe injoignable).
+Codes d'erreur : `422` (adresse invalide), `404` (localisation introuvable, par exemple une IP privée), `502` (service externe injoignable), `429` (trop de requêtes, voir l'en-tête Retry-After).
 
 ### Tableau de bord
 
@@ -124,6 +125,7 @@ Les appels aux services externes sont simulés avec `unittest.mock` : les tests 
 - Les réponses des services externes sont mises en cache en mémoire pendant 5 minutes. Le cache est vidé à chaque redémarrage du serveur.
 - Le CORS est ouvert à tous les sites (`*`) : l'API est publique, en lecture seule, sans cookies ni authentification.
 - Les erreurs des services externes sont écrites dans les logs du serveur et renvoyées au client sous forme de messages clairs.
+-Les endpoints qui appellent un service externe sont limités à 30 requêtes par minute et par visiteur (fenêtre glissante, en mémoire). Le compteur est remis à zéro au redémarrage du serveur.
 
 ## Déploiement
 
@@ -131,6 +133,15 @@ Les appels aux services externes sont simulés avec `unittest.mock` : les tests 
 - **Frontend (Vercel)** : dossier racine `frontend`, preset Vite, variable d'environnement `VITE_API_URL`.
 
 Chaque `git push` sur `main` redéploie automatiquement les deux.
+
+## Docker
+
+```bash
+docker build -t ip-recovery-api .
+docker run --rm -p 8000:8000 ip-recovery-api
+```
+
+L'API est alors disponible sur http://localhost:8000/docs. L'image utilise Python 3.12 (variante `slim`) et exécute l'application avec un utilisateur non administrateur. Le port se règle avec la variable d'environnement `PORT`.
 
 ## Confidentialité
 
