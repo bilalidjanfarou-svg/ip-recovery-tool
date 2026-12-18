@@ -96,7 +96,9 @@ export default function Home({ me }) {
     <>
       {loading && !ip && (
         <p className="banner">
-          Connexion à l'API... (la première requête peut prendre 30 secondes)
+          {me.retrying
+            ? "L'API se réveille (hébergement gratuit en veille)... nouvelle tentative en cours, cela peut prendre une minute."
+            : "Connexion à l'API... (la première requête peut prendre 30 secondes)"}
         </p>
       )}
       {error && <p className="banner error">{error}</p>}

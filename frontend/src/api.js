@@ -32,3 +32,24 @@ export function geoErrorMessage(err) {
 export function resolveDomain(domain) {
   return getJson(`/resolve/${encodeURIComponent(domain)}`);
 }
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Réessaie quand l'API est en train de se réveiller (hébergement gratuit en veille) :
+// erreur réseau, ou réponse 502 / 503 / 504 du proxy
+export async function getJsonWithRetry(
+  path,
+  { tries = 8, delayMs = 5000, onRetry } = {}
+) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await getJson(path);
+    } catch (err) {
+      const waking =
+        err.status === undefined || [502, 503, 504].includes(err.status);
+      if (!waking || attempt >= tries) throw err;
+      onRetry?.(attempt);
+      await sleep(delayMs);
+    }
+  }
+}

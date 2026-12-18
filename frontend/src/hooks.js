@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { API_URL, fetchGeo, geoErrorMessage, getJson } from "./api";
+import {
+  API_URL,
+  fetchGeo,
+  geoErrorMessage,
+  getJsonWithRetry,
+} from "./api";
 
 // Horloge qui se met à jour chaque seconde, dans le fuseau horaire donné
 export function useClock(timeZone) {
@@ -29,6 +34,7 @@ export function useMyIp() {
     ip: null,
     geo: null,
     loading: true,
+    retrying: false,
     error: null,
     geoError: null,
   });
@@ -41,8 +47,10 @@ export function useMyIp() {
 
     async function load() {
       try {
-        const data = await getJson("/my-ip");
-        update({ ip: data.your_ip });
+        const data = await getJsonWithRetry("/my-ip", {
+          onRetry: () => update({ retrying: true }),
+        });
+        update({ ip: data.your_ip, retrying: false });
 
         try {
           update({ geo: await fetchGeo(data.your_ip) });
@@ -53,6 +61,7 @@ export function useMyIp() {
       } catch (err) {
         console.error("Erreur API :", err, "URL utilisée :", API_URL);
         update({
+          retrying: false,
           error: "Impossible de contacter l'API. Réessaie dans un instant.",
         });
       } finally {
