@@ -55,6 +55,18 @@ ip-recovery-tool/
     └── .env            # URL de l'API
 ```
 
+## Aperçu
+
+| Mode clair | Mode sombre |
+|------------|-------------|
+| ![Recherche, mode clair](docs/screenshots/recherche-clair.png) | ![Recherche, mode sombre](docs/screenshots/recherche-sombre.png) |
+
+![Page « Comment ça marche »](docs/screenshots/comment-ca-marche.png)
+
+<p align="center">
+  <img src="docs/screenshots/mobile.png" width="280" alt="Version mobile du tableau de bord">
+</p>
+
 ## Installation
 
 ```bash
